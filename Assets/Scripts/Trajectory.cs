@@ -112,6 +112,8 @@ public class Trajectory : MonoBehaviour
 
     private Vector3 Evaluate(Vector2[] points, float t, out Vector3 nextPointOnPath)
     {
+        t = Mathf.Clamp01(t);
+
         nextPointOnPath = Vector3.zero;
 
         // error

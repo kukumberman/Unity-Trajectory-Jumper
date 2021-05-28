@@ -19,6 +19,8 @@ public class Player : MonoBehaviour
     private Transform trajectoryIsland = null;
     private bool hasNextIsland = false;
 
+    private float angleOffset = 0;
+
     private void Start()
     {
         m_CurrentIsland = FindObjectOfType<Island>();
@@ -49,7 +51,8 @@ public class Player : MonoBehaviour
         // s = v * t;
         // s = path distance; v = speed; t = time;
 
-        float t = m_Trajectory.GetLength() / m_MoveSpeed;
+        float s = m_Trajectory.GetLength();
+        float t = s / m_MoveSpeed;
         m_IncrementSpeed = 1 / t;
 
         m_Percentage01 = 0;
@@ -60,13 +63,13 @@ public class Player : MonoBehaviour
     {
         m_Percentage01 += m_IncrementSpeed * Time.deltaTime;
 
-        Vector3 p = m_Trajectory.Evaluate(m_Percentage01, out Vector3 next);
+        Vector3 point = m_Trajectory.Evaluate(m_Percentage01, out Vector3 next);
 
         Vector3 dir = next - transform.position;
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
         transform.rotation = Quaternion.AngleAxis(angle - 90, Vector3.forward);
 
-        transform.position = p;
+        transform.position = point;
 
         if (m_Percentage01 >= 1)
         {
@@ -75,6 +78,11 @@ public class Player : MonoBehaviour
             if (hasNextIsland)
             {
                 m_CurrentIsland = trajectoryIsland.GetComponent<Island>();
+
+                Vector3 p1 = trajectoryIsland.position;
+
+                Vector3 direction = point - p1;
+                angleOffset = Vector3.SignedAngle(direction, trajectoryIsland.up, Vector3.forward);
             }
         }
     }
@@ -88,7 +96,9 @@ public class Player : MonoBehaviour
 
     private void HandleIsland()
     {
-        float angle = -m_CurrentIsland.Angle * Mathf.Deg2Rad;
+        // apply position
+
+        float angle = (-m_CurrentIsland.Angle + angleOffset) * Mathf.Deg2Rad;
         float radius = m_CurrentIsland.Radius + 0.01f;
 
         Vector3 position = Vector3.zero;
@@ -97,6 +107,9 @@ public class Player : MonoBehaviour
 
         transform.position = position + m_CurrentIsland.transform.position;
 
-        transform.rotation = Quaternion.AngleAxis(m_CurrentIsland.Angle, Vector3.forward);
+        // apply rotation
+
+        angle = m_CurrentIsland.Angle - angleOffset;
+        transform.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
     }
 }
