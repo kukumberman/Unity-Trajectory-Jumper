@@ -4,22 +4,46 @@ using UnityEngine;
 
 public class Trajectory : MonoBehaviour
 {
+    public class RaycastInfo
+    {
+        public bool Success { get; set; }
+        public GameObject GameObject { get; set; }
+        public Vector3 Point { get; set; }
+    }
+
+    public class Point
+    {
+        public Vector2 Position { get; }
+        public float Percentage01 { get; }
+        public float Length { get; }
+
+        public Point(Vector2 position, float percentage01, float length)
+        {
+            Position = position;
+            Percentage01 = percentage01;
+            Length = length;
+        }
+    }
+
     [SerializeField] private int m_Count = 10;
     [SerializeField] private float m_Step = 0.1f;
     [SerializeField] private float m_GravityMultiplier = 1;
+    [Space]
+    [SerializeField] private bool m_Subdivide = false;
     [SerializeField] private float m_Spacing = 1;
     [Space]
     [SerializeField, Range(0, 1)] private float m_TimeRange = 0;
+    [SerializeField] private bool m_DrawGizmo = true;
 
     private List<Vector2> m_Points = new List<Vector2>();
 
-    private Vector2[] m_TrajectoryPoints = null;
+    private List<Point> m_TracjetoryPoints = new List<Point>();
 
-    public void CalculatePoints(Vector2 force)
+    public void CalculatePoints(Vector2 origin, Vector2 force)
     {
         m_Points.Clear();
 
-        m_Points.Add(transform.position);
+        m_Points.Add(origin);
 
         Vector2 gravity = Physics2D.gravity * m_GravityMultiplier;
 
@@ -27,18 +51,22 @@ public class Trajectory : MonoBehaviour
         {
             float t = i * m_Step;
 
-            Vector2 point = m_Points[0] + force * t + gravity * Mathf.Pow(t, 2) * 0.5f;
+            Vector2 point = origin + force * t + gravity * Mathf.Pow(t, 2) * 0.5f;
 
             m_Points.Add(point);
         }
 
-        //m_TrajectoryPoints = SubdivPath(m_Points.ToArray(), m_Spacing);
+        if (m_Subdivide)
+        {
+            Vector2[] points = SubdivPath(m_Points.ToArray(), m_Spacing);
+            m_Points.Clear();
+            m_Points.AddRange(points);
+        }
     }
 
-    public bool RaycastReduce(LayerMask layerMask, out Transform island)
+    public RaycastInfo RaycastReduce(LayerMask layerMask)
     {
-        bool isReduced = false;
-        island = null;
+        RaycastInfo info = new RaycastInfo();
 
         List<Vector2> points = new List<Vector2>();
 
@@ -54,8 +82,10 @@ public class Trajectory : MonoBehaviour
             if (hit.collider)
             {
                 points.Add(hit.point);
-                isReduced = true;
-                island = hit.transform;
+                info.Success = true;
+                info.GameObject = hit.transform.gameObject;
+                info.Point = hit.point;
+
                 break;
             }
         }
@@ -63,7 +93,7 @@ public class Trajectory : MonoBehaviour
         m_Points.Clear();
         m_Points.AddRange(points);
 
-        return isReduced;
+        return info;
     }
 
     public float GetLength()
@@ -83,6 +113,11 @@ public class Trajectory : MonoBehaviour
         }
 
         return d;
+    }
+
+    public Vector2[] SubdivPath()
+    {
+        return SubdivPath(m_Points.ToArray(), m_Spacing);
     }
 
     private Vector2[] SubdivPath(Vector2[] points, float spacing)
@@ -121,27 +156,32 @@ public class Trajectory : MonoBehaviour
 
         float d = GetLength(points);
 
-        float[] percentages = new float[points.Length];
-
         float temp = 0;
 
-        for (int i = 0; i < percentages.Length - 1; i++)
+        m_TracjetoryPoints.Clear();
+
+        for (int i = 0; i < points.Length - 1; i++)
         {
-            Vector3 a = points[i];
-            Vector3 b = points[i + 1];
-            percentages[i] = temp / d;
+            Vector2 a = points[i];
+            Vector2 b = points[i + 1];
+            float percentage01 = temp / d;
+
+            Point p = new Point(a, percentage01, temp);
+            m_TracjetoryPoints.Add(p);
+
             temp += (b - a).magnitude;
         }
 
-        percentages[percentages.Length - 1] = temp / d;
+        // last point
+        m_TracjetoryPoints.Add(new Point(points[points.Length - 1], 1, d));
 
         int prevIndex = 0, nextIndex = 0;
 
-        for (int i = 0; i < percentages.Length - 1; i++)
+        for (int i = 0; i < m_TracjetoryPoints.Count - 1; i++)
         {
-            float next = percentages[i + 1];
+            Point next = m_TracjetoryPoints[i + 1];
 
-            if (t <= next)
+            if (t <= next.Percentage01)
             {
                 prevIndex = i;
                 nextIndex = i + 1;
@@ -150,18 +190,15 @@ public class Trajectory : MonoBehaviour
             }
         }
 
-        Vector3 p1 = points[prevIndex];
-        Vector3 p2 = points[nextIndex];
+        Point p1 = m_TracjetoryPoints[prevIndex];
+        Point p2 = m_TracjetoryPoints[nextIndex];
 
-        float _a = percentages[prevIndex];
-        float _b = percentages[nextIndex];
+        float time = Mathf.InverseLerp(p1.Percentage01, p2.Percentage01, t);
+        //time = (t - a) / (b - a);
 
-        float time = Mathf.InverseLerp(_a, _b, t);
-        //time = (t - _a) / (_b - _a);
+        Vector3 result = Vector3.Lerp(p1.Position, p2.Position, time);
 
-        Vector3 result = Vector3.Lerp(p1, p2, time);
-
-        nextPointOnPath = p2;
+        nextPointOnPath = p2.Position;
 
         return result;
     }
@@ -191,6 +228,8 @@ public class Trajectory : MonoBehaviour
 
     private void OnDrawGizmos()
     {
+        if (!m_DrawGizmo) return;
+
         Gizmos.color = Color.white;
 
         Vector2[] array = m_Points.ToArray();
@@ -202,10 +241,5 @@ public class Trajectory : MonoBehaviour
 
         Vector3 a = Evaluate(m_TimeRange, out var p);
         Gizmos.DrawWireSphere(a, 0.2f);
-
-        //for (int i = 0; i < m_TrajectoryPoints.Length; i++)
-        //{
-        //    Gizmos.DrawWireSphere(m_TrajectoryPoints[i], m_Spacing * 0.5f);
-        //}
     }
 }

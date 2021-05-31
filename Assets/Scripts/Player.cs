@@ -1,29 +1,61 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using System;
 using UnityEngine;
 
 public class Player : MonoBehaviour
 {
+    public class OnIslandArrivedEventArgs
+    {
+        public Island CurrentIsland { get; }
+        public bool IsFirstTime { get; }
+
+        public OnIslandArrivedEventArgs(Island currentIsland, bool firstTime)
+        {
+            CurrentIsland = currentIsland;
+            IsFirstTime = firstTime;
+        }
+    }
+
+    public class OnTrajectoryCalculatedEventArgs
+    {
+        public Trajectory.RaycastInfo Info { get; }
+
+        public OnTrajectoryCalculatedEventArgs(Trajectory.RaycastInfo info)
+        {
+            Info = info;
+        }
+    }
+
+
+    public event Action<OnIslandArrivedEventArgs> OnIslandArrived = null;
+    public event Action<OnTrajectoryCalculatedEventArgs> OnTrajectoryCalculated = null;
+
     [SerializeField] private float m_MoveSpeed = 5;
-    [SerializeField] private Trajectory m_Trajectory = null;
     [SerializeField] private float m_Force = 1;
     [SerializeField] private LayerMask m_ObstacleMask = 0;
+
+    private Trajectory m_Trajectory = null;
 
     private bool m_IsMoving = false;
 
     private float m_IncrementSpeed = 0;
     private float m_Percentage01 = 0;
 
-    private Island m_CurrentIsland = null;
+    [SerializeField] private Island m_CurrentIsland = null;
 
-    private Transform trajectoryIsland = null;
-    private bool hasNextIsland = false;
+    private Trajectory.RaycastInfo trajectoryInfo = null;
 
     private float angleOffset = 0;
 
+    private void Awake()
+    {
+        m_Trajectory = GetComponent<Trajectory>();
+    }
+
     private void Start()
     {
-        m_CurrentIsland = FindObjectOfType<Island>();
+        OnIslandArrived?.Invoke(new OnIslandArrivedEventArgs(m_CurrentIsland, true));
     }
 
     private void Update()
@@ -47,6 +79,8 @@ public class Player : MonoBehaviour
     private void HandleJump()
     {
         if (m_IsMoving) return;
+
+        CalculateTrajectory();
 
         // s = v * t;
         // s = path distance; v = speed; t = time;
@@ -75,23 +109,32 @@ public class Player : MonoBehaviour
         {
             m_IsMoving = false;
 
-            if (hasNextIsland)
-            {
-                m_CurrentIsland = trajectoryIsland.GetComponent<Island>();
+            HandleArriving();
+        }
+    }
 
-                Vector3 p1 = trajectoryIsland.position;
+    private void HandleArriving()
+    {
+        if (trajectoryInfo.Success)
+        {
+            Transform island = trajectoryInfo.GameObject.transform;
 
-                Vector3 direction = point - p1;
-                angleOffset = Vector3.SignedAngle(direction, trajectoryIsland.up, Vector3.forward);
-            }
+            m_CurrentIsland = island.GetComponent<Island>();
+
+            Vector3 direction = trajectoryInfo.Point - island.position;
+            angleOffset = Vector3.SignedAngle(direction, island.up, Vector3.forward);
+
+            OnIslandArrived?.Invoke(new OnIslandArrivedEventArgs(m_CurrentIsland, false));
         }
     }
 
     private void CalculateTrajectory()
     {
         Vector3 force = transform.up * m_Force;
-        m_Trajectory.CalculatePoints(force);
-        hasNextIsland = m_Trajectory.RaycastReduce(m_ObstacleMask, out trajectoryIsland);
+        m_Trajectory.CalculatePoints(transform.position, force);
+        trajectoryInfo = m_Trajectory.RaycastReduce(m_ObstacleMask);
+
+        OnTrajectoryCalculated?.Invoke(new OnTrajectoryCalculatedEventArgs(trajectoryInfo));
     }
 
     private void HandleIsland()

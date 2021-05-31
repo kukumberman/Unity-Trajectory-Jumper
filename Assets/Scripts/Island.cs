@@ -11,10 +11,12 @@ public class Island : MonoBehaviour
     private int m_SideModifier = 0;
     private float m_Angle = 0;
 
+    public Island NextIsland = null;
+
     public float Angle => m_Angle;
     public float Radius => m_Radius;
 
-    private void Start()
+    private void Awake()
     {
         m_Radius = GetComponent<CircleCollider2D>().radius;
     }
