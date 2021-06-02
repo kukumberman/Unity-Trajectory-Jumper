@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+#pragma warning disable CS0414
+
 public class IslandTrajectory : MonoBehaviour
 {
     [SerializeField] private Island m_Island = null;
@@ -10,8 +12,6 @@ public class IslandTrajectory : MonoBehaviour
     [SerializeField] private float m_Angle = 0;
     [SerializeField] private float m_ForceAmount = 5;
     [SerializeField] private float m_Length = 20;
-    //[Space]
-    //[SerializeField] private LayerMask m_IslandMask = 0;
 
     private Trajectory m_Trajectory = null;
     private CameraController m_Camera = null;
