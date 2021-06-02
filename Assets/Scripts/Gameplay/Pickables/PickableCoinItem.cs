@@ -8,6 +8,6 @@ public class PickableCoinItem : PickableItem
 
     public override void Pickup()
     {
-        
+        Destroy(gameObject);
     }
 }

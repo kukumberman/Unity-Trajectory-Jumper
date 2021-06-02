@@ -13,6 +13,7 @@ public class IslandSpawner : MonoBehaviour
     [Space]
     [SerializeField] private LayerMask mask = 0;
     [SerializeField] private int startPointIndex = 0;
+    [SerializeField] private PickableItem pickableItemPrefab = null;
 
     private Trajectory m_Trajectory = null;
     private IslandTrajectory trajectory = null;
@@ -86,7 +87,9 @@ public class IslandSpawner : MonoBehaviour
         Vector2[] points = m_Trajectory.SubdivPath();
         for (int i = startPointIndex; i < points.Length; i++)
         {
-            m_BetweenPoints.Add(points[i]);
+            Vector2 p = points[i];
+            Instantiate(pickableItemPrefab, p, Quaternion.identity);
+            m_BetweenPoints.Add(p);
         }
         //
 
