@@ -17,6 +17,8 @@ public class CameraController : MonoBehaviour
 
     private Player m_Player = null;
 
+    public Camera Camera => m_Camera;
+
     private void Awake()
     {
         m_Player = FindObjectOfType<Player>();
@@ -89,6 +91,7 @@ public class CameraController : MonoBehaviour
         else
         {
             m_PositionInterpolator.Activate(transform.position, middle);
+            m_PositionInterpolator.SetCompleteAction(HandleLava);
         }
 
         difference = p1 - p2;
@@ -139,5 +142,10 @@ public class CameraController : MonoBehaviour
         {
             m_SizeInterpolator.Activate(m_Camera.orthographicSize, size);
         }
+    }
+
+    private void HandleLava()
+    {
+        FindObjectOfType<LavaObject>()?.UpdatePosition();
     }
 }

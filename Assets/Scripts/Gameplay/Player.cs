@@ -27,13 +27,17 @@ public class Player : MonoBehaviour
         }
     }
 
-
     public event Action<OnIslandArrivedEventArgs> OnIslandArrived = null;
     public event Action<OnTrajectoryCalculatedEventArgs> OnTrajectoryCalculated = null;
 
+    [SerializeField] private KeyCode m_JumpKey = KeyCode.Mouse1;
     [SerializeField] private float m_MoveSpeed = 5;
     [SerializeField] private float m_Force = 1;
     [SerializeField] private LayerMask m_ObstacleMask = 0;
+    [SerializeField] private Island m_CurrentIsland = null;
+
+    [Header("Components")]
+    [SerializeField] private PlayerCollision m_CollisionHandler = null;
 
     private Trajectory m_Trajectory = null;
 
@@ -42,11 +46,11 @@ public class Player : MonoBehaviour
     private float m_IncrementSpeed = 0;
     private float m_Percentage01 = 0;
 
-    [SerializeField] private Island m_CurrentIsland = null;
-
     private Trajectory.RaycastInfo trajectoryInfo = null;
 
     private float angleOffset = 0;
+
+    public PlayerCollision CollisionHandler => m_CollisionHandler;
 
     private void Awake()
     {
@@ -60,7 +64,7 @@ public class Player : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Space))
+        if (Input.GetKeyDown(m_JumpKey) || Input.GetKeyDown(KeyCode.Mouse0))
         {
             HandleJump();
         }
@@ -81,6 +85,8 @@ public class Player : MonoBehaviour
         if (m_IsMoving) return;
 
         CalculateTrajectory();
+
+        OnTrajectoryCalculated?.Invoke(new OnTrajectoryCalculatedEventArgs(trajectoryInfo));
 
         // s = v * t;
         // s = path distance; v = speed; t = time;
@@ -133,8 +139,6 @@ public class Player : MonoBehaviour
         Vector3 force = transform.up * m_Force;
         m_Trajectory.CalculatePoints(transform.position, force);
         trajectoryInfo = m_Trajectory.RaycastReduce(m_ObstacleMask);
-
-        OnTrajectoryCalculated?.Invoke(new OnTrajectoryCalculatedEventArgs(trajectoryInfo));
     }
 
     private void HandleIsland()
